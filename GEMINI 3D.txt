@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TAGLIGHT | 3D Lighting Planner Pro</title>
+    <style>
+        :root {
+            --primary: #00d4ff;
+            --secondary: #1a1a1a;
+            --accent: #ff9f00;
+            --text: #eeeeee;
+        }
+        body { margin: 0; overflow: hidden; font-family: 'Inter', sans-serif; background: #050505; color: var(--text); }
+        
+        /* Branding Header */
+        #ui-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            width: 320px;
+            background: rgba(20, 20, 20, 0.95);
+            backdrop-filter: blur(15px);
+            padding: 25px;
+            border-radius: 16px;
+            border: 1px solid #333;
+            z-index: 100;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .brand-header {
+            font-size: 28px;
+            font-weight: 900;
+            letter-spacing: 3px;
+            margin-bottom: 5px;
+            color: #fff;
+        }
+        .brand-header span { color: var(--primary); }
+        .sub-brand { font-size: 10px; text-transform: uppercase; letter-spacing: 4px; color: #888; margin-bottom: 20px; }
+
+        .section-title { font-size: 11px; text-transform: uppercase; color: var(--primary); margin: 20px 0 10px 0; font-weight: bold; border-bottom: 1px solid #333; padding-bottom: 5px; }
+
+        .control-group { margin-bottom: 12px; }
+        label { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 5px; color: #bbb; }
+        input[type="range"] { width: 100%; height: 6px; border-radius: 5px; background: #444; outline: none; -webkit-appearance: none; }
+        input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--primary); cursor: pointer; }
+
+        select { width: 100%; padding: 10px; border-radius: 6px; background: #222; color: white; border: 1px solid #444; cursor: pointer; }
+
+        /* Report Styling */
+        #report-panel {
+            position: absolute;
+            bottom: 30px;
+            right: 30px;
+            background: rgba(10, 10, 10, 0.9);
+            padding: 25px;
+            border-radius: 12px;
+            border-bottom: 4px solid var(--primary);
+            text-align: right;
+        }
+        .lux-val { font-size: 42px; font-weight: 800; color: #fff; display: block; line-height: 1; }
+        .lux-label { font-size: 12px; color: var(--primary); letter-spacing: 1px; }
+
+        /* Buttons */
+        .btn {
+            display: block;
+            width: 100%;
+            padding: 12px;
+            margin-top: 15px;
+            border-radius: 8px;
+            text-align: center;
+            font-weight: bold;
+            cursor: pointer;
+            text-decoration: none;
+            transition: 0.3s;
+        }
+        .btn-primary { background: var(--primary); color: #000; border: none; }
+        .btn-primary:hover { background: #fff; }
+        .btn-outline { border: 1px solid #444; color: #ccc; margin-top: 10px; font-size: 12px; }
+        .btn-outline:hover { border-color: var(--primary); color: #fff; }
+    </style>
+</head>
+<body>
+
+<div id="ui-panel">
+    <div class="brand-header"><span>TAG</span>LIGHT</div>
+    <div class="sub-brand">3D Calculation Engine</div>
+    
+    <div class="section-title">Room Specs</div>
+    <div class="control-group">
+        <label>Length (m) <span id="val-L">8</span></label>
+        <input type="range" id="input-L" min="2" max="25" value="8" step="0.5">
+    </div>
+    <div class="control-group">
+        <label>Width (m) <span id="val-W">6</span></label>
+        <input type="range" id="input-W" min="2" max="25" value="6" step="0.5">
+    </div>
+    <div class="control-group">
+        <label>Height (m) <span id="val-H">3.0</span></label>
+        <input type="range" id="input-H" min="2.4" max="8" value="3" step="0.1">
+    </div>
+
+    <div class="section-title">Fixture Selection</div>
+    <div class="control-group">
+        <select id="input-fixture">
+            <option value="3800">TAG-P60 Panel (3800 lm)</option>
+            <option value="1500">TAG-DL15 Downlight (1500 lm)</option>
+            <option value="22000">TAG-HB200 Industrial (22000 lm)</option>
+        </select>
+    </div>
+
+    <button class="btn btn-primary" onclick="exportImage()">DOWNLOAD PLAN (.PNG)</button>
+    <a href="mailto:contact@taglight.com" class="btn btn-outline">CONTACT US FOR QUOTE</a>
+</div>
+
+<div id="report-panel">
+    <span class="lux-label">AVG MAINTAINED ILLUMINANCE</span>
+    <span class="lux-val" id="res-lux">0</span>
+    <span class="lux-label">LUX</span>
+</div>
+
+<script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        }
+    }
+</script>
+
+<script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
+
+    RectAreaLightUniformsLib.init();
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0a0a0a);
+
+    const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.set(12, 10, 12);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+
+    // --- Scene Objects ---
+    const roomMat = new THREE.MeshStandardMaterial({ color: 0x444444, side: THREE.BackSide, roughness: 0.7 });
+    const room = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), roomMat);
+    scene.add(room);
+
+    const lightsGroup = new THREE.Group();
+    scene.add(lightsGroup);
+
+    function update() {
+        const L = parseFloat(document.getElementById('input-L').value);
+        const W = parseFloat(document.getElementById('input-W').value);
+        const H = parseFloat(document.getElementById('input-H').value);
+        const lumens = parseFloat(document.getElementById('input-fixture').value);
+
+        document.getElementById('val-L').innerText = L;
+        document.getElementById('val-W').innerText = W;
+        document.getElementById('val-H').innerText = H.toFixed(1);
+
+        room.scale.set(L, H, W);
+        room.position.y = H / 2;
+
+        while(lightsGroup.children.length > 0) lightsGroup.remove(lightsGroup.children[0]);
+
+        const cols = Math.max(1, Math.floor(L / 3));
+        const rows = Math.max(1, Math.floor(W / 3));
+        const spacingX = L / cols;
+        const spacingZ = W / rows;
+
+        for (let i = 0; i < cols; i++) {
+            for (let j = 0; j < rows; j++) {
+                const x = (i * spacingX) - (L/2) + (spacingX/2);
+                const z = (j * spacingZ) - (W/2) + (spacingZ / 2);
+
+                const rectLight = new THREE.RectAreaLight(0xffffff, lumens/40, 0.6, 0.6);
+                rectLight.position.set(x, H - 0.05, z);
+                rectLight.lookAt(x, 0, z);
+                lightsGroup.add(rectLight);
+
+                const fixMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.6), new THREE.MeshBasicMaterial());
+                fixMesh.position.set(x, H - 0.01, z);
+                fixMesh.rotation.x = Math.PI / 2;
+                lightsGroup.add(fixMesh);
+            }
+        }
+
+        const avgLux = Math.round((lumens * cols * rows * 0.6) / (L * W));
+        document.getElementById('res-lux').innerText = avgLux;
+    }
+
+    window.exportImage = function() {
+        const link = document.createElement('a');
+        link.download = 'TAGLIGHT-Plan.png';
+        link.href = renderer.domElement.toDataURL();
+        link.click();
+    };
+
+    document.querySelectorAll('input, select').forEach(el => el.oninput = update);
+    window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    function animate() {
+        requestAnimationFrame(animate);
+        controls.update();
+        renderer.render(scene, camera);
+    }
+
+    update();
+    animate();
+</script>
+</body>
+</html>
